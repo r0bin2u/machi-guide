@@ -1,0 +1,55 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: machi-guide
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password:
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 10
+        min-idle: 1
+        time-between-eviction-runs: 10s
+  jackson:
+    default-property-inclusion: non_null # Leave null fields out of JSON responses
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: seckill-voucher-order-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.machiguide.entity
+        spring.json.value.default.type: com.machiguide.entity.VoucherOrder
+    listener:
+      ack-mode: record
+
+mybatis-plus:
+  type-aliases-package: com.machiguide.entity # Package scanned for type aliases
+logging:
+  level:
+    com.machiguide: debug
+machi-guide:
+  cache:
+    voucher-list:
+      mode: caffeine
+      refresh-after-write: 5s
+      expire-after-write: 10m
+      redis-ttl: 30m
