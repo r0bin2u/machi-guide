@@ -5,6 +5,7 @@ import com.machiguide.dto.Result;
 import com.machiguide.entity.Voucher;
 import com.machiguide.service.IVoucherService;
 import com.machiguide.service.cache.VoucherListCacheService;
+import com.machiguide.utils.AdminOnly;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
@@ -29,6 +30,7 @@ public class VoucherController {
      * @param voucher voucher details
      * @return voucher ID
      */
+    @AdminOnly
     @PostMapping
     public Result addVoucher(@RequestBody Voucher voucher) {
         voucherService.save(voucher);
@@ -42,6 +44,7 @@ public class VoucherController {
      * @param voucher voucher details, including flash-sale details
      * @return voucher ID
      */
+    @AdminOnly
     @PostMapping("seckill")
     public Result addSeckillVoucher(@RequestBody Voucher voucher) {
         voucherService.addSeckillVoucher(voucher);

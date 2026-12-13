@@ -16,11 +16,11 @@ public class WebExceptionAdvice {
         return Result.fail(e.getMessage());
     }
 
-    // Handles runtime exceptions, records the error log,
-    // and returns the exception message to the client.
+    // Handles runtime exceptions: the details go to the error log only, since they can
+    // contain SQL or internal paths; the client gets a generic message.
     @ExceptionHandler(RuntimeException.class)
     public Result handleRuntimeException(RuntimeException e) {
         log.error(e.toString(), e);
-        return Result.fail("Server error:" + e.getMessage());
+        return Result.fail("Server error, please try again later");
     }
 }

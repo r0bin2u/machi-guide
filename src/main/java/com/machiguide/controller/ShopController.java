@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.machiguide.dto.Result;
 import com.machiguide.entity.Shop;
 import com.machiguide.service.IShopService;
+import com.machiguide.utils.AdminOnly;
 import com.machiguide.utils.SystemConstants;
 import org.springframework.web.bind.annotation.*;
 import com.machiguide.limiter.annotation.RateLimiter;
@@ -40,6 +41,7 @@ public class ShopController {
      * @param shop shop data
      * @return shop ID
      */
+    @AdminOnly
     @PostMapping
     public Result saveShop(@RequestBody Shop shop) {
         // Save to the database and the GEO index, then return the shop ID
@@ -51,6 +53,7 @@ public class ShopController {
      * @param shop shop data
      * @return no data
      */
+    @AdminOnly
     @PutMapping
     public Result updateShop(@RequestBody Shop shop) {
         // Update the database
@@ -64,11 +67,11 @@ public class ShopController {
      * @return list of shops
      */
     @RateLimiter(
-            key = "coupon:seckill:",
-            window = 5,
-            limit = 5,
+            key = "limit:shop:list:",
+            window = 10,
+            limit = 20,
             message = "Too many requests. Please try again later.",
-            type = RateLimiter.LimitType.METHOD
+            type = RateLimiter.LimitType.IP
     )
     @GetMapping("/of/type")
     public Result queryShopByType(

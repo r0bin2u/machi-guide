@@ -9,7 +9,8 @@ The backend is built with Spring Boot, MySQL, Redis and Kafka.
 **Flash sale (seckill)**
 - The sale time window is checked against a Caffeine cache of the voucher, so requests do not hit MySQL.
 - A Lua script in Redis checks stock and the one-order-per-user rule, then deducts stock, all in one atomic step.
-- The order is sent to Kafka (`acks=all`, idempotent producer, keyed by user ID). A consumer writes it to MySQL in a transaction, with a duplicate check and an optimistic `stock > 0` update.
+- The order is sent to Kafka (`acks=all`, idempotent producer, keyed by user ID). A consumer writes it to MySQL in a transaction, with a duplicate check and an optimistic `stock > 0` update. A unique index on `(user_id, voucher_id)` backs the one-order-per-user rule.
+- Ordering is rate-limited per user, to slow down scripts.
 - A failed message is retried twice, then moved to the dead-letter topic `seckill-voucher-order.DLT`.
 - If the order cannot be handed to Kafka, the Redis stock and the user's order mark are rolled back so the user can try again.
 
@@ -18,8 +19,8 @@ The backend is built with Spring Boot, MySQL, Redis and Kafka.
 - Voucher lists use a multi-level cache: Caffeine (L1), then Redis (L2), then MySQL. Switch modes with `machi-guide.cache.voucher-list.mode` (`caffeine`, `redis` or `mysql`).
 
 **Other Redis features**
-- Login: SMS verification code plus a token stored as a Redis hash. Two interceptors refresh the token's TTL and protect private routes.
-- Rate limiting: a `@RateLimiter` annotation, enforced by an aspect running a sliding-window Lua script on a sorted set.
+- Login: SMS verification code plus a token stored as a Redis hash. Interceptors refresh the token's TTL, protect private routes and check the admin token on admin endpoints.
+- Rate limiting: a `@RateLimiter` annotation (per method, per IP or per user), enforced by an aspect running a sliding-window Lua script on a sorted set.
 - Likes ordered by time (sorted set), follows and common follows (set intersection), a push-model feed with scroll pagination (sorted-set inbox).
 - Nearby shops with Redis GEO (`GEOSEARCH`), daily sign-in with bitmaps, globally unique order IDs from a timestamp plus `INCR`.
 
@@ -98,11 +99,13 @@ Credentials are read from environment variables. Redis and Kafka addresses are i
 | `MYSQL_USERNAME` | `root` | MySQL user |
 | `MYSQL_PASSWORD` | `root` | MySQL password |
 | `IMAGE_UPLOAD_DIR` | `frontend/imgs` | Where uploaded review photos are saved; point it at the `imgs` folder Nginx serves |
+| `ADMIN_TOKEN` | none | Secret for the admin endpoints that create or update shops and vouchers, sent in the `X-Admin-Token` header. While it is unset, those endpoints are disabled |
 
 ### 3. Run the backend
 
 ```bash
 export MYSQL_PASSWORD=your_password
+export ADMIN_TOKEN=choose_a_long_random_secret
 mvn spring-boot:run
 ```
 
@@ -129,6 +132,7 @@ server {
 
     location /api {
         rewrite /api(/.*) $1 break;
+        proxy_set_header X-Real-IP $remote_addr;  # the client address, used for per-IP rate limits
         proxy_pass http://127.0.0.1:8081;
     }
 }
@@ -138,11 +142,12 @@ Open http://localhost:8080 and log in with a mainland China mobile number, for e
 
 ### Try the flash sale
 
-Create flash-sale vouchers through the API so their stock is preloaded into Redis:
+Create flash-sale vouchers through the admin API so their stock is preloaded into Redis:
 
 ```bash
 curl -X POST http://localhost:8081/voucher/seckill \
   -H 'Content-Type: application/json' \
+  -H "X-Admin-Token: $ADMIN_TOKEN" \
   -d '{
     "shopId": 1,
     "title": "100 off 150",

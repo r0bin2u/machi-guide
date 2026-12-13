@@ -47,6 +47,7 @@ logging:
   level:
     com.machiguide: debug
 machi-guide:
+  admin-token: ${ADMIN_TOKEN:} # Required in the X-Admin-Token header to create or update shops and vouchers; empty = those endpoints are off
   cache:
     voucher-list:
       mode: caffeine

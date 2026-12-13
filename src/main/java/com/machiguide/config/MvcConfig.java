@@ -1,5 +1,6 @@
 package com.machiguide.config;
 
+import com.machiguide.utils.AdminInterceptor;
 import com.machiguide.utils.LoginInterceptor;
 import com.machiguide.utils.RefreshTokenInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,8 @@ public class MvcConfig implements WebMvcConfigurer {
     private LoginInterceptor loginInterceptor;
     @Resource
     private RefreshTokenInterceptor refreshTokenInterceptor;
+    @Resource
+    private AdminInterceptor adminInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -30,6 +33,8 @@ public class MvcConfig implements WebMvcConfigurer {
                         "/user/code"
                 ).order(1);
         registry.addInterceptor(refreshTokenInterceptor).addPathPatterns("/**").order(0);
+        // Checks the admin token on endpoints marked @AdminOnly (creating and updating shops and vouchers)
+        registry.addInterceptor(adminInterceptor).addPathPatterns("/**").order(2);
     }
 
 }

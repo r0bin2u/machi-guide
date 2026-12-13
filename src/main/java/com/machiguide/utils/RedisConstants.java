@@ -23,4 +23,7 @@ public class RedisConstants {
     public static final String FEED_KEY = "feed:";
     public static final String SHOP_GEO_KEY = "shop:geo:";
     public static final String USER_SIGN_KEY = "sign:";
+    // Who uploaded an image, kept for a day so the uploader can delete it while editing a post
+    public static final String UPLOAD_OWNER_KEY = "upload:owner:";
+    public static final Long UPLOAD_OWNER_TTL = 1L;
 }

@@ -1,7 +1,10 @@
 package com.machiguide.limiter.aop;
 
+import cn.hutool.core.util.StrUtil;
+import com.machiguide.dto.UserDTO;
 import com.machiguide.limiter.annotation.RateLimiter;
 import com.machiguide.limiter.exception.RateLimitException;
+import com.machiguide.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
@@ -17,7 +20,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 @Slf4j
 @Aspect
@@ -26,6 +32,10 @@ public class RateLimiterAspect {
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+
+    // Addresses of a proxy (Nginx) on the same machine
+    private static final Set<String> LOOPBACK_ADDRESSES =
+            new HashSet<>(Arrays.asList("127.0.0.1", "0:0:0:0:0:0:0:1", "::1"));
 
     // Rate limit lua script
     private static final DefaultRedisScript<Long> SLIDING_WINDOW_SCRIPT;
@@ -40,7 +50,7 @@ public class RateLimiterAspect {
     // Intercept methods annotated with @RateLimiter before execution
     @Before("@annotation(rateLimiter)")
     public void doBefore(JoinPoint point, RateLimiter rateLimiter) {
-        log.info("Entering rate-limiting aspect logic!!!");
+        log.debug("Entering rate-limiting aspect logic");
 
         // Retrieve the parameters defined in the annotation
         String key = rateLimiter.key();
@@ -70,7 +80,7 @@ public class RateLimiterAspect {
     private Long executeSlidingWindowScript(String key, Long window, Long limit) {
         long now = System.currentTimeMillis();
 
-        log.info("key:{}, window:{}, limit:{}", key, window, limit);
+        log.debug("key:{}, window:{}, limit:{}", key, window, limit);
 
         return stringRedisTemplate.execute(
                 SLIDING_WINDOW_SCRIPT,
@@ -105,7 +115,13 @@ public class RateLimiterAspect {
                 keyBuilder.append(":ip:").append(getClientIp());
                 break;
             case USER:
-                keyBuilder.append(":user:").append(getCurrentUserId());
+                UserDTO user = UserHolder.getUser();
+                if (user != null) {
+                    keyBuilder.append(":user:").append(user.getId());
+                } else {
+                    // Not logged in: fall back to the caller's IP
+                    keyBuilder.append(":ip:").append(getClientIp());
+                }
                 break;
             case METHOD:
             default:
@@ -116,39 +132,20 @@ public class RateLimiterAspect {
     }
 
     /**
-     * Gets the current user ID.
-     */
-    private String getCurrentUserId() {
-        // This is currently a placeholder implementation.
-        // It can later be replaced with the actual authentication context.
-        return "anonymous";  // Return anonymous user in default
-    }
-
-    /**
      * Gets the client IP address.
-     * It checks the following sources in order:
-     * 1. X-Forwarded-For
-     * 2. Proxy-Client-IP
-     * 3. WL-Proxy-Client-IP
-     * 4. Finally, it falls back to request.getRemoteAddr()
+     * Behind Nginx every request comes from the local machine, so the address Nginx sets in
+     * X-Real-IP is used then (Nginx overwrites any X-Real-IP the client sent). Any other caller
+     * is identified by its own address. X-Forwarded-For and similar headers are not trusted,
+     * since clients can set them to anything.
      */
     private String getClientIp() {
         HttpServletRequest request =  ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
-        String ip = request.getHeader("X-Forwarded-For");
-
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
+        String remoteAddr = request.getRemoteAddr();
+        String realIp = request.getHeader("X-Real-IP");
+        if (StrUtil.isNotBlank(realIp) && LOOPBACK_ADDRESSES.contains(remoteAddr)) {
+            return realIp;
         }
-
-        if (ip ==  null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-
-        return ip;
+        return remoteAddr;
     }
 
 }

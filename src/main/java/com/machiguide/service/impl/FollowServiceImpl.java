@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.machiguide.service.IUserService;
 import com.machiguide.utils.UserHolder;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -33,6 +34,9 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         // 1. Get logged-in user
         Long userId = UserHolder.getUser().getId();
         String key = "follows:" + userId;
+        if (userId.equals(followUserId)) {
+            return Result.fail("You cannot follow yourself");
+        }
 
         // 2. Check whether to follow or unfollow the user
         if(isFollow) {
@@ -40,11 +44,13 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
             Follow follow = new Follow();
             follow.setUserId(userId);
             follow.setFollowUserId(followUserId);
-            boolean isSuccess = save(follow);
-            if(isSuccess) {
-                // Put id of following user into Redis set
-                stringRedisTemplate.opsForSet().add(key, followUserId.toString());
+            try {
+                save(follow);
+            } catch (DuplicateKeyException e) {
+                // Already following: the unique index on (user_id, follow_user_id) rejected a second row
             }
+            // Put id of following user into Redis set
+            stringRedisTemplate.opsForSet().add(key, followUserId.toString());
         }else{
             // 4. Unfollow, delete data: delete from tb_follow where user_id = ? and follow_user_id = ?
             boolean isSuccess = remove(new QueryWrapper<Follow>().eq("user_id", userId).eq("follow_user_id", followUserId));
