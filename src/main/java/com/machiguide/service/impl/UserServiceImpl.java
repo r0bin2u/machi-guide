@@ -26,6 +26,7 @@ import javax.servlet.http.HttpSession;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
+    // Wrong guesses allowed per verification code before the code is dropped
+    private static final int MAX_CODE_ATTEMPTS = 5;
+
     @Override
     public Result sendCode(String phone) {
         // 1. verify phone number
@@ -54,6 +58,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         String code = RandomUtil.randomNumbers(6);
         // 4. Save verification code to Redis
         stringRedisTemplate.opsForValue().set(RedisConstants.LOGIN_CODE_KEY + phone, code, RedisConstants.LOGIN_CODE_TTL, TimeUnit.MINUTES);
+        // A new code gets a fresh count of wrong guesses
+        stringRedisTemplate.delete(RedisConstants.LOGIN_CODE_FAIL_KEY + phone);
         // 5. Send verification code
         log.debug("Successfully send code to user, code: {}", code);
         // return ok
@@ -67,11 +73,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             return Result.fail("Invalid phone number format!");
         }
 
-        String cacheCode = stringRedisTemplate.opsForValue().get(RedisConstants.LOGIN_CODE_KEY + phone);
+        String codeKey = RedisConstants.LOGIN_CODE_KEY + phone;
+        String failKey = RedisConstants.LOGIN_CODE_FAIL_KEY + phone;
+        String cacheCode = stringRedisTemplate.opsForValue().get(codeKey);
         String code = loginForm.getCode();
         if (cacheCode == null || !cacheCode.equals(code)) {
+            if (cacheCode != null) {
+                // Count wrong guesses; after too many, drop the code so it cannot be brute-forced
+                Long fails = stringRedisTemplate.opsForValue().increment(failKey);
+                stringRedisTemplate.expire(failKey, RedisConstants.LOGIN_CODE_TTL, TimeUnit.MINUTES);
+                if (fails != null && fails >= MAX_CODE_ATTEMPTS) {
+                    stringRedisTemplate.delete(codeKey);
+                    return Result.fail("Too many wrong attempts, please request a new code");
+                }
+            }
             return Result.fail("Wrong verification code!");
         }
+        // The code is single-use: delete it once it has been used to log in
+        stringRedisTemplate.delete(Arrays.asList(codeKey, failKey));
 
         // select * from tb_user where phone = ?
         User user = query().eq("phone", phone).one();

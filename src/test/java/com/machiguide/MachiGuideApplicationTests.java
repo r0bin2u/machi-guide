@@ -2,6 +2,7 @@ package com.machiguide;
 
 import com.machiguide.entity.Shop;
 import com.machiguide.service.impl.ShopServiceImpl;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.geo.Point;
@@ -47,6 +48,7 @@ class MachiGuideApplicationTests {
     }
 
     @Test
+    @Disabled("Writes 1,000,000 entries to the Redis key hl2; remove this line to run it by hand")
     void testHyperLogLog() {
         String[] values = new String[1000];
         int j = 0;

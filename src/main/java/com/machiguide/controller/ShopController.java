@@ -42,10 +42,8 @@ public class ShopController {
      */
     @PostMapping
     public Result saveShop(@RequestBody Shop shop) {
-        // Save to the database
-        shopService.save(shop);
-        // Return the shop ID
-        return Result.ok(shop.getId());
+        // Save to the database and the GEO index, then return the shop ID
+        return shopService.saveShop(shop);
     }
 
     /**

@@ -305,13 +305,11 @@
         })
       },
       moveStart(e) {
-        console.log('moveStart')
         this.start.x = e.changedTouches[0].pageX
         this.start.y = e.changedTouches[0].pageY
         this.setTransition('none')
       },
       moving(e) {
-        console.log('moving')
         e.preventDefault()
         e.stopPropagation()
         let distanceX = e.changedTouches[0].pageX - this.start.x
@@ -328,7 +326,6 @@
         }
       },
       moveEnd(e) {
-        console.log('moveEnd')
         if (this.isMoving) {
           e.preventDefault()
           e.stopPropagation()

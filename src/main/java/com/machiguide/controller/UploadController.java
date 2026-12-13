@@ -10,6 +10,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -17,13 +21,21 @@ import java.util.UUID;
 @RequestMapping("upload")
 public class UploadController {
 
+    // Uploads are served by Nginx from the same origin as the pages, so only plain image types
+    // are allowed: an .html or .svg file could run scripts and read the user's token
+    private static final Set<String> ALLOWED_IMAGE_SUFFIXES =
+            new HashSet<>(Arrays.asList("jpg", "jpeg", "png", "gif", "webp"));
+
     @PostMapping("blog")
     public Result uploadImage(@RequestParam("file") MultipartFile image) {
+        // Get the file extension from the original file name
+        String suffix = StrUtil.subAfter(image.getOriginalFilename(), ".", true);
+        if (StrUtil.isBlank(suffix) || !ALLOWED_IMAGE_SUFFIXES.contains(suffix.toLowerCase(Locale.ROOT))) {
+            return Result.fail("Only JPG, PNG, GIF and WEBP images can be uploaded");
+        }
         try {
-            // Get the original file name
-            String originalFilename = image.getOriginalFilename();
             // Generate a new file name
-            String fileName = createNewFileName(originalFilename);
+            String fileName = createNewFileName(suffix.toLowerCase(Locale.ROOT));
             // Save the file
             image.transferTo(new File(SystemConstants.IMAGE_UPLOAD_DIR, fileName));
             // Return the result
@@ -45,9 +57,7 @@ public class UploadController {
         return Result.ok();
     }
 
-    private String createNewFileName(String originalFilename) {
-        // Get the file extension
-        String suffix = StrUtil.subAfter(originalFilename, ".", true);
+    private String createNewFileName(String suffix) {
         // Generate the directory
         String name = UUID.randomUUID().toString();
         int hash = name.hashCode();

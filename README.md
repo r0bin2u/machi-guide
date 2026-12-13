@@ -48,7 +48,7 @@ sequenceDiagram
 | Area | Technology |
 | --- | --- |
 | Framework | Spring Boot 2.3.12, MyBatis-Plus 3.4.3 |
-| Storage | MySQL 8, Redis 6.2+ (Spring Data Redis 2.6, Lettuce, Redisson) |
+| Storage | MySQL 8, Redis 6.2+ (Spring Data Redis 2.6, Lettuce) |
 | Messaging | Apache Kafka (spring-kafka) |
 | Local cache | Caffeine |
 | Utilities | Hutool, Lombok |
@@ -63,18 +63,17 @@ The code targets Java 8 and builds on JDK 17 and JDK 21.
 ├── frontend/                 Static pages served by Nginx
 └── src/main
     ├── java/com/machiguide
-    │   ├── config/           MVC, MyBatis, Redisson and Kafka (topics, retry, DLT) setup
+    │   ├── config/           MVC, MyBatis and Kafka (topics, retry, DLT) setup
     │   ├── consumer/         Kafka consumer that writes seckill orders to MySQL
     │   ├── controller/       REST endpoints
     │   ├── limiter/          @RateLimiter annotation, aspect and exception
     │   ├── service/          Business logic, including the multi-level voucher cache
-    │   └── utils/            CacheClient, RedisIdWorker, interceptors, Redis locks
+    │   └── utils/            CacheClient, RedisIdWorker, interceptors
     └── resources
         ├── application.yaml
         ├── db/hmdp.sql       Schema and sample data
         ├── seckill.lua       Stock and one-order-per-user check
-        ├── limiter.lua       Sliding-window rate limiter
-        └── unlock.lua        Safe lock release
+        └── limiter.lua       Sliding-window rate limiter
 ```
 
 ## Getting started

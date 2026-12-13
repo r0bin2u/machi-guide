@@ -21,7 +21,6 @@ import com.machiguide.utils.UserHolder;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
-import org.yaml.snakeyaml.events.CollectionEndEvent;
 
 import javax.annotation.Resource;
 import java.util.ArrayList;
@@ -108,21 +107,26 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         Double score = stringRedisTemplate.opsForZSet().score(key, userId.toString());
 
         // 3. Allow the user to like the blog if they haven't already liked it
+        //    Redis decides first: ZADD/ZREM only succeed for one of several concurrent clicks,
+        //    so a double click cannot change the DB count twice
         if(score == null) {
-            // 3.1 DB like +1
-            boolean isSuccess = update().setSql("liked = liked + 1").eq("id", id).update();
-            // 3.2 Save the user to Redis set: zadd key value score
-            if (isSuccess) {
-                stringRedisTemplate.opsForZSet().add(key, userId.toString(), currentTimeMillis());
+            // 3.1 Save the user to Redis set: zadd key value score
+            Boolean added = stringRedisTemplate.opsForZSet().add(key, userId.toString(), currentTimeMillis());
+            if (BooleanUtil.isTrue(added)) {
+                // 3.2 DB like +1; undo the Redis write if the blog does not exist
+                boolean isSuccess = update().setSql("liked = liked + 1").eq("id", id).update();
+                if (!isSuccess) {
+                    stringRedisTemplate.opsForZSet().remove(key, userId.toString());
+                }
             }
 
         }else {
             // 4. Cancel the like if they have already liked it.
-            // 4.1 DB like -1
-            boolean isSuccess = update().setSql("liked = liked - 1").eq("id", id).update();
-            // 4.2 Remove the user from Redis set
-            if (isSuccess) {
-                stringRedisTemplate.opsForZSet().remove(key, userId.toString());
+            // 4.1 Remove the user from Redis set
+            Long removed = stringRedisTemplate.opsForZSet().remove(key, userId.toString());
+            if (removed != null && removed > 0) {
+                // 4.2 DB like -1
+                update().setSql("liked = liked - 1").eq("id", id).update();
             }
         }
 

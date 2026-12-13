@@ -82,6 +82,18 @@ public class VoucherListCacheService {
     }
 
     /**
+     * Drops a shop's cached voucher list from Redis and Caffeine,
+     * so a newly added voucher shows up on the next read.
+     */
+    public void evict(Long shopId) {
+        if (shopId == null) {
+            return;
+        }
+        stringRedisTemplate.delete(RedisConstants.CACHE_VOUCHER_LIST_KEY + shopId);
+        voucherListCache.invalidate(shopId);
+    }
+
+    /**
      * Loads the voucher list from Redis.
      * Falls back to MySQL when Redis does not contain the data.
      */

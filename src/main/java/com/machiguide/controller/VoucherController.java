@@ -4,6 +4,7 @@ package com.machiguide.controller;
 import com.machiguide.dto.Result;
 import com.machiguide.entity.Voucher;
 import com.machiguide.service.IVoucherService;
+import com.machiguide.service.cache.VoucherListCacheService;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
@@ -20,6 +21,9 @@ public class VoucherController {
     @Resource
     private IVoucherService voucherService;
 
+    @Resource
+    private VoucherListCacheService voucherListCacheService;
+
     /**
      * Add a regular voucher
      * @param voucher voucher details
@@ -28,6 +32,8 @@ public class VoucherController {
     @PostMapping
     public Result addVoucher(@RequestBody Voucher voucher) {
         voucherService.save(voucher);
+        // Evict the shop's cached voucher list so the new voucher shows up right away
+        voucherListCacheService.evict(voucher.getShopId());
         return Result.ok(voucher.getId());
     }
 
@@ -39,6 +45,8 @@ public class VoucherController {
     @PostMapping("seckill")
     public Result addSeckillVoucher(@RequestBody Voucher voucher) {
         voucherService.addSeckillVoucher(voucher);
+        // Evict here, after the transaction has committed, so a concurrent read cannot re-cache the old list
+        voucherListCacheService.evict(voucher.getShopId());
         return Result.ok(voucher.getId());
     }
 

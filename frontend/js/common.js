@@ -1,4 +1,3 @@
-// let commonURL = "http://192.168.50.115:8081";
 let commonURL = "/api";
 // set backend service address
 axios.defaults.baseURL = commonURL;
